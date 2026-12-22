@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pickup Order JNE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e9ebee;font-family:Arial,sans-serif;color:#111}
+form{max-width:520px;margin:0 auto;padding:10px}
+section{background:#fff;border-radius:10px;padding:12px;margin-bottom:10px}
+label{display:block;font-size:.8rem;font-weight:700;margin-bottom:8px}
+input{width:100%;margin-top:3px;padding:9px;border:1px solid #ced4da;border-radius:6px;font-size:1rem;min-height:40px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+button{width:100%;min-height:42px;border:0;border-radius:8px;font-size:1rem;margin-top:8px}
+#lihat{background:#2563eb;color:#fff}#pdf{background:#009688;color:#fff}
+#clear{background:transparent;color:#d33}
+ol{list-style:none;padding:0;margin:0}li{display:flex;gap:6px;align-items:center;border-bottom:1px solid #ddd;padding:5px 0;font-size:.9rem}
+li span{flex:1}li button{width:auto;min-height:34px;margin:0;padding:4px 10px}
+h2{font-size:1rem;margin:0 0 8px}
+#preview{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99;padding:14px;overflow:auto}
+.sheet{background:#fff;max-width:760px;margin:0 auto;padding:20px 16px;border-radius:12px}
+#preview h1{text-align:center;font-size:20px;letter-spacing:.5px}
+.meta{font-size:13px;line-height:1.55;margin:18px 0}
+.meta b{display:inline-block;width:82px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:#111;color:#fff;padding:6px 3px;border:1px solid #555}
+td{border:1px solid #999;padding:5px 4px;height:24px}
+td.c,th.c{text-align:center}tr:nth-child(even) td{background:#f2f2f2}
+.total td{background:#e5e5e5!important;font-weight:700}
+.foot{display:flex;justify-content:space-between;margin-top:28px;font-size:13px}
+.sign{margin-left:auto;width:240px;text-align:center;margin-top:52px}
+.sign div{border-top:1px solid #111;padding-top:4px;color:#666;font-size:11px}
+#tutup{background:#111;color:#fff}
+header{background:#1c1c1c;color:#fff;display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700;font-size:1.15rem;letter-spacing:1px;padding:10px;border-radius:10px;margin-bottom:10px}
+.logo{background:#fff;border-radius:8px;padding:4px 10px 2px;line-height:1}.logo svg{display:block}
+#share{background:#25d366;color:#fff}
+</style></head><body>
+<form id="f" onsubmit="return false">
+<header><span class="logo"><svg width="86" height="34" viewBox="0 0 86 34" xmlns="http://www.w3.org/2000/svg"><path d="M4 26 Q40 6 82 10 Q44 14 10 30 Z" fill="#e31e24"/><text x="10" y="27" font-family="Arial Black,Arial,sans-serif" font-size="26" font-weight="900" font-style="italic" fill="#1b2a6b">JNE</text></svg></span><span>PICKUP UPG</span></header>
+<section>
+<label>NAMA:<input name="nama"></label>
+<div class="pair"><label>AREA:<input name="area"></label><label>NO. HP:<input name="hp" type="tel"></label></div>
+<div class="pair"><label>DATE:<input name="date" type="date"></label><label>PLAT NO.:<input name="plat"></label></div>
+</section>
+<section>
+<label>SHIPPER:<input id="shipper" enterkeyhint="next"></label>
+<div class="row3">
+<label>JUMLAH AWB<input id="awb" inputmode="decimal" enterkeyhint="next"></label>
+<label>COLLY<input id="colly" inputmode="decimal" enterkeyhint="next"></label>
+<label>WEIGHT<input id="weight" inputmode="decimal" enterkeyhint="next"></label>
+</div>
+<label>REMARKS:<input id="remarks" enterkeyhint="done"></label>
+</section>
+<section><h2 id="count"></h2><ol id="list"></ol></section>
+<button type="button" id="lihat">Pratinjau</button>
+<button type="button" id="share">Bagikan File PDF</button>
+<button type="button" id="clear">Kosongkan form</button>
+<p id="msg" style="text-align:center"></p>
+</form>
+<div id="preview"></div>
+<script>
+const f=document.getElementById('f'),$=id=>document.getElementById(id);
+const ids=['shipper','awb','colly','weight','remarks'];
+let items=[],edit=-1;
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());f.elements.date.value=d.toISOString().slice(0,10)};
+const tgl=()=>f.elements.date.value?new Date(f.elements.date.value+'T00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+function save(){try{localStorage.setItem('pickup',JSON.stringify({h:Object.fromEntries(new FormData(f)),items}))}catch(e){}}
+function render(){
+ $('count').textContent='List Pickup ('+items.length+')';
+ $('list').innerHTML=items.map((it,i)=>'<li><span>'+(i+1)+'. '+it[0]+' | Jumlah AWB '+(it[1]||'-')+', Colly '+(it[2]||'-')+', Weight '+(it[3]||'-')+'</span><button type="button" data-e="'+i+'">Edit</button><button type="button" data-x="'+i+'">Hapus</button></li>').join('')||'<li>Belum ada data.</li>';
+ document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.x,1);render();save()});
+ document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{edit=+b.dataset.e;ids.forEach((id,i)=>$(id).value=items[edit][i]||'');$('shipper').focus()});
+}
+function inputData(){
+ const req=['shipper','awb','colly','weight'];
+ for(const id of req){if(!$(id).value.trim()){$(id).focus();return}}
+ const it=ids.map(id=>$(id).value.trim());
+ if(edit<0)items.push(it);else items[edit]=it;
+ edit=-1;ids.forEach(id=>$(id).value='');render();save();$('shipper').focus();
+}
+ids.forEach((id,i)=>{
+ $(id).addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;e.preventDefault();
+  if(i<ids.length-1)$(ids[i+1]).focus();else inputData();
+ });
+});
+const terisi=()=>ids.some(id=>$(id).value.trim());
+function cek(){if(terisi()){$('msg').textContent='Masih ada isian yang belum terinput. Tekan Enter di Remarks dulu.';return false}$('msg').textContent='';return true}
+$('lihat').onclick=()=>{
+ if(!cek())return;
+ const e=f.elements,rows=Math.max(20,items.length);
+ let tr='';
+ for(let i=0;i<rows;i++){const it=items[i]||['','','','',''];
+  tr+='<tr><td class="c">'+(i+1)+'</td><td>'+it[0]+'</td><td class="c">'+it[1]+'</td><td class="c">'+it[2]+'</td><td class="c">'+it[3]+'</td><td>'+it[4]+'</td><td></td></tr>'}
+ const tot=n=>items.reduce((a,it)=>a+(parseFloat(it[n])||0),0);
+ $('preview').innerHTML='<div class="sheet"><button id="tutup">Tutup</button><h1>PICK UP ORDER SHEET</h1><div class="meta">'
+ +[['NAMA',e.nama.value],['AREA',e.area.value],['NO.HP',e.hp.value],['DATE',tgl()],['PLAT NO.',e.plat.value]].map(x=>'<div><b>'+x[0]+'</b>: '+x[1]+'</div>').join('')
+ +'</div><table><thead><tr><th rowspan="2">NO</th><th rowspan="2">SHIPPER</th><th colspan="3">NUMBER OF PIECES</th><th rowspan="2">REMARKS</th><th rowspan="2">SIGNATURE</th></tr><tr><th>AWB</th><th>COLLY</th><th>WEIGHT</th></tr></thead><tbody>'
+ +tr+'<tr class="total"><td></td><td>TOTAL</td><td class="c">'+tot(1)+'</td><td class="c">'+tot(2)+'</td><td class="c">'+tot(3)+'</td><td></td><td></td></tr></tbody></table>'
+ +'<div class="foot"><span>Tanggal : '+tgl()+'</span><span>STAFF : ........................</span></div><div class="sign"><div>(Tanda Tangan)</div></div></div>';
+ $('preview').style.display='block';
+ $('tutup').onclick=()=>{$('preview').style.display='none'};
+ $('preview').onclick=e=>{if(e.target.id==='preview')$('preview').style.display='none'};
+};
+function esc(t){return String(t||'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[^\x20-\x7E]/g,'')}
+function buatPdf(){
+ const e=f.elements,cols=[40,68,188,240,292,350,470,555],top=675,rh=20;
+ const tot=n=>items.reduce((a,it)=>a+(parseFloat(it[n])||0),0);
+ const jmlHalaman=Math.max(1,Math.ceil(items.length/20)),halaman=[];
+ for(let h=0;h<jmlHalaman;h++){
+  let c='';
+  const txt=(x,y,size,bold,t,align)=>{c+='BT /F'+(bold?2:1)+' '+size+' Tf '+(align==='c'?(x-String(t).length*size*0.28):x)+' '+y+' Td ('+esc(t)+') Tj ET\n'};
+  const rect=(x,y,w,hh,fill)=>{c+=(fill?'0.07 g ':'0 G ')+x+' '+y+' '+w+' '+hh+' re '+(fill?'f':'S')+'\n'};
+  txt(297,800,16,1,'PICK UP ORDER SHEET','c');
+  if(jmlHalaman>1)txt(540,800,9,0,'Hal. '+(h+1)+'/'+jmlHalaman,'c');
+  [['NAMA',e.nama.value],['AREA',e.area.value],['NO.HP',e.hp.value],['DATE',tgl()],['PLAT NO.',e.plat.value]].forEach((x,i)=>{txt(40,765-i*16,10,1,x[0]);txt(115,765-i*16,10,0,': '+x[1])});
+  rect(40,top-40,515,40,1);c+='1 g\n';
+  txt(54,top-25,9,1,'NO','c');txt(128,top-25,9,1,'SHIPPER','c');txt(269,top-14,9,1,'NUMBER OF PIECES','c');
+  txt(214,top-32,8,1,'AWB','c');txt(266,top-32,8,1,'COLLY','c');txt(321,top-32,8,1,'WEIGHT','c');
+  txt(410,top-25,9,1,'REMARKS','c');txt(512,top-25,9,1,'SIGNATURE','c');c+='0 g\n';
+  const terakhir=h===jmlHalaman-1,baris=20+(terakhir?1:0);
+  for(let i=0;i<baris;i++){
+   const y=top-40-(i+1)*rh,idx=h*20+i;
+   for(let j=0;j<cols.length-1;j++)rect(cols[j],y,cols[j+1]-cols[j],rh,0);
+   if(i<20){
+    const it=items[idx]||['','','','',''];
+    txt(54,y+7,9,0,idx+1,'c');txt(72,y+7,9,0,it[0]);txt(214,y+7,9,0,it[1],'c');txt(266,y+7,9,0,it[2],'c');txt(321,y+7,9,0,it[3],'c');txt(354,y+7,9,0,it[4]);
+   }else{
+    txt(72,y+7,9,1,'TOTAL');txt(214,y+7,9,1,tot(1),'c');txt(266,y+7,9,1,tot(2),'c');txt(321,y+7,9,1,tot(3),'c');
+   }
+  }
+  if(terakhir){
+   const fy=top-40-(baris+1)*rh-10;
+   txt(40,fy,10,0,'Tanggal : '+tgl());txt(350,fy,10,0,'STAFF : ........................');
+   c+='350 '+(fy-55)+' m 540 '+(fy-55)+' l S\n';txt(445,fy-68,8,0,'(Tanda Tangan)','c');
+  }
+  halaman.push(c);
+ }
+ const kids=halaman.map((_,i)=>(5+i*2)+' 0 R').join(' ');
+ const objs=['<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Kids ['+kids+'] /Count '+halaman.length+' >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'];
+ halaman.forEach((c,i)=>{
+  objs.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents '+(6+i*2)+' 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>');
+  objs.push('<< /Length '+c.length+' >>\nstream\n'+c+'endstream');
+ });
+ let pdf='%PDF-1.4\n',off=[];
+ objs.forEach((o,i)=>{off[i]=pdf.length;pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n'});
+ const xref=pdf.length;
+ pdf+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('');
+ pdf+='trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';
+ return new Blob([pdf],{type:'application/pdf'});
+}
+const namaPdf=()=>'pick-up-order-'+(f.elements.date.value||'draft')+'.pdf';
+const keB64=blob=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
+async function bagikanPdf(blob,nama){
+ const P=window.Capacitor&&window.Capacitor.Plugins;
+ if(P&&P.Filesystem&&P.Share){
+  const dir='CA'+'CHE';
+  const w=await P.Filesystem.writeFile({path:nama,data:await keB64(blob),directory:dir});
+  await P.Share.share({title:nama,text:'Pick Up Order Sheet',url:w.uri,dialogTitle:'Bagikan File PDF'});
+  $('msg').textContent='';return;
+ }
+ const file=new File([blob],nama,{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:nama});return}
+ $('msg').textContent='Bagikan tidak tersedia di perangkat ini.';
+}
+$('share').onclick=async()=>{if(!cek())return;$('msg').textContent='Membuat PDF...';try{await bagikanPdf(buatPdf(),namaPdf())}catch(err){if(err.name!=='AbortError')$('msg').textContent='Gagal bagikan: '+(err.message||err)}};
+let armed=0;
+$('clear').onclick=()=>{const b=$('clear');
+ if(!armed){b.textContent='Tekan lagi untuk menghapus semua';armed=setTimeout(()=>{armed=0;b.textContent='Kosongkan form'},3000);return}
+ clearTimeout(armed);armed=0;b.textContent='Kosongkan form';f.reset();today();items=[];edit=-1;ids.forEach(id=>$(id).value='');render();save()};
+today();
+try{const s=JSON.parse(localStorage.getItem('pickup')||'{}');
+ for(const k in (s.h||{}))if(f.elements[k])f.elements[k].value=s.h[k];
+ items=s.items||[]}catch(e){}
+render();f.addEventListener('input',save);
+</script></body></html>
