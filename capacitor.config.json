@@ -1,5 +1,9 @@
 {
   "appId": "com.tasatanra.pickuporder",
   "appName": "Pickup Order JNE",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://tasatanra.github.io/Pickup-order-jne/",
+    "cleartext": true
+  }
 }
